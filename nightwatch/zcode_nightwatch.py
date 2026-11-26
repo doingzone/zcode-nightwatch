@@ -253,6 +253,7 @@ def main() -> int:
     args = sys.argv[1:]
     force = "--force" in args
     dry = "--dry-run" in args
+    heal_only = "--heal-only" in args
     cfg = load_config()
 
     cli_exe = args[args.index("--zcode-exe") + 1] if "--zcode-exe" in args else None
@@ -264,6 +265,14 @@ def main() -> int:
 
     patch_selfheal(cfg, dry)   # every tick, window-independent: silent file work only
     overlay_selfheal(cfg, dry) # same: stage + arm watcher, never restart ZCode
+
+    if heal_only:
+        # Self-heal heartbeat without the night shift: re-applies client
+        # patches after upgrades and keeps the status-bar overlay staged.
+        # No process liveness, no window - for setups that do not need an
+        # app watchdog (e.g. night free quota gone) but still want the
+        # patches to survive ZCode updates.
+        return 0
 
     now = datetime.now()
     if not force and not in_window(now, window):

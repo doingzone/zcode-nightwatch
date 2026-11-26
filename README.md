@@ -157,10 +157,28 @@ python nightwatch/nightwatch_report.py
 每一行都是磁盘上的真实记录:429 撞车被自动消化多少次、ZCode 崩溃被拉起多少次、
 有没有漏救的。
 
+## 🔇 不需要夜间值守?（只留自愈心跳）
+
+有些场景已经不需要"夜里守着应用"了——比如 ZCode 取消了夜间免费额度，凌晨跑自动化不再
+划算。此时**不必整个卸载**:进程守护可以停,补丁自愈要留着(否则下次升级 429 无限重试、
+compact 70%、状态条注入会静默失效)。
+
+```powershell
+# 停用夜间看门任务 + 注册只做自愈的瘦任务(30 分钟一跳,静默,绝不碰进程)
+powershell -NoProfile -ExecutionPolicy Bypass -File nightwatch/retire_nightwatch_task.ps1
+```
+
+| 任务 | 动作 | 恢复 |
+|------|------|------|
+| `ZCodeNightwatch` | 崩溃拉起 / 卡死拍醒 | `schtasks /Change /TN ZCodeNightwatch /ENABLE` |
+| `ZCodePatchHeal` | 只补补丁 + 备好状态条包 | `schtasks /Delete /TN ZCodePatchHeal /F` |
+
+瘦任务的动作就是 `zcode_nightwatch.py --heal-only`:检查补丁标记(缺就重打)、检查
+asar 注入标记(缺就 stage 待替换包并武装 watcher),全程只写文件,永不重启 ZCode。
+
 ## ⚙️ 配置
 
 `nightwatch/nightwatch.json`(安装器生成,改完下一轮生效,无需重注册):
-
 ```json
 {
   "zcode_exe": "D:\\...\\ZCode.exe",
