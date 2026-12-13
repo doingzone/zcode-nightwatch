@@ -239,12 +239,21 @@ def overlay_selfheal(cfg: dict, dry: bool) -> None:
         r = subprocess.run(
             [sys.executable, str(script), "--runtime-dir", str(runtime),
              "--asar", str(asar)] + (["--dry-run"] if dry else []),
-            capture_output=True, encoding="utf-8", errors="replace",
-            timeout=600, creationflags=NO_WINDOW)
+            capture_output=True, timeout=600, creationflags=NO_WINDOW)
     except (OSError, subprocess.TimeoutExpired) as e:
         log(f"[FAIL] overlay heal error: {e}")
         return
-    out = (r.stdout or "").strip()
+    raw = r.stdout or b""
+    # the plugin's tools speak GBK on zh-CN Windows; utf-8 first, then GBK
+    for enc in ("utf-8", "gbk"):
+        try:
+            out = raw.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    else:
+        out = raw.decode("utf-8", errors="replace")
+    out = out.strip()
     if out:
         log("overlay heal: " + out.replace("\n", " | "))
 
